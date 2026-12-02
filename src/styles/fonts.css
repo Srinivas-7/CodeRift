@@ -1,0 +1,21 @@
+/*
+ * Self-hosted fonts (bundled from @fontsource at build time).
+ * Replaces next/font/google, whose build-time download from Google Fonts
+ * was intermittently failing Vercel builds.
+ * These custom properties feed the --font-* tokens in globals.css.
+ */
+@import "@fontsource-variable/unbounded/wght.css";
+@import "@fontsource-variable/syne/wght.css";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource-variable/space-grotesk/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
+
+:root {
+  --font-display-src: "Unbounded Variable";
+  --font-syne-src: "Syne Variable";
+  --font-serif-src: "Instrument Serif";
+  --font-sans-src: "Plus Jakarta Sans Variable";
+  --font-grotesk-src: "Space Grotesk Variable";
+  --font-mono-src: "JetBrains Mono Variable";
+}

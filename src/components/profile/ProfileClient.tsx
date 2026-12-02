@@ -376,7 +376,7 @@ export function ProfileClient({
                   SDE Roadmap
                 </div>
                 <div className="font-pixel" style={{ fontSize: "1.6rem", color: "var(--accent-acid)", lineHeight: 1.1, marginTop: "0.2rem" }}>
-                  {solvedCount} <span style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>/ 191</span>
+                  {solvedCount} <span style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>/ 191 · {progressPercent}%</span>
                 </div>
               </div>
 
@@ -396,17 +396,6 @@ export function ProfileClient({
                 <div className="font-pixel" style={{ fontSize: "1.6rem", color: "var(--accent-cyan)", lineHeight: 1.1, marginTop: "0.2rem" }}>
                   {user.streakShields ?? 0} <span style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>/ 3</span>
                 </div>
-              </div>
-            </div>
-
-            {/* Overall SDE Progress Bar */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: "0.72rem", marginBottom: "0.3rem", fontWeight: 800 }}>
-                <span style={{ color: "var(--text-secondary)" }}>CURATED SDE ROADMAP PROGRESS</span>
-                <span style={{ color: "var(--accent-purple)" }}>{progressPercent}% MASTERED</span>
-              </div>
-              <div className="progress-bar-bg" style={{ height: "7px" }}>
-                <div className="progress-bar-fill-purple" style={{ width: `${progressPercent}%` }} />
               </div>
             </div>
           </div>

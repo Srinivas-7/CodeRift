@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { resetPhaseProgress } from "@/actions/progress";
 import { getProblemScore } from "@/lib/scoring";
 import { getLevelInfo } from "@/lib/xp";
 import {
@@ -19,6 +21,7 @@ import {
   ChevronRight,
   Sparkles,
   BookOpen,
+  RotateCcw,
 } from "lucide-react";
 
 export interface AchievedPointItem {
@@ -47,6 +50,9 @@ interface ProfileProgressSectionProps {
   wonDuels: any[];
 }
 
+const LEDGER_PAGE = 8;
+const TOPICS_PREVIEW = 6;
+
 export function ProfileProgressSection({
   user,
   userAchievements = [],
@@ -58,10 +64,15 @@ export function ProfileProgressSection({
   wonDuels = [],
 }: ProfileProgressSectionProps) {
   const [filterType, setFilterType] = useState<string>("ALL");
-  const [filterDifficulty, setFilterDifficulty] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [sortBy, setSortBy] = useState<"NEWEST" | "POINTS_DESC" | "OLDEST">("NEWEST");
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
+  const [showAllTopics, setShowAllTopics] = useState(false);
+  const [ledgerLimit, setLedgerLimit] = useState(LEDGER_PAGE);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetText, setResetText] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const [resetMsg, setResetMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const router = useRouter();
 
   const levelInfo = getLevelInfo(user.score ?? user.xp ?? 0);
 
@@ -285,11 +296,6 @@ export function ProfileProgressSection({
       list = list.filter((i) => i.type === "DUEL" || i.type === "ACHIEVEMENT");
     }
 
-    // Filter by difficulty
-    if (filterDifficulty !== "ALL") {
-      list = list.filter((i) => i.difficulty === filterDifficulty);
-    }
-
     // Filter by selected topic chip
     if (selectedTopic) {
       list = list.filter((i) => i.topic === selectedTopic || i.category === selectedTopic);
@@ -307,187 +313,239 @@ export function ProfileProgressSection({
       );
     }
 
-    // Sort
-    if (sortBy === "NEWEST") {
-      list.sort((a, b) => b.date.getTime() - a.date.getTime());
-    } else if (sortBy === "OLDEST") {
-      list.sort((a, b) => a.date.getTime() - b.date.getTime());
-    } else if (sortBy === "POINTS_DESC") {
-      list.sort((a, b) => b.points - a.points || b.date.getTime() - a.date.getTime());
-    }
+    // Newest first
+    list.sort((a, b) => b.date.getTime() - a.date.getTime());
 
     return list;
-  }, [allAchievedPoints, filterType, filterDifficulty, selectedTopic, searchQuery, sortBy]);
+  }, [allAchievedPoints, filterType, selectedTopic, searchQuery]);
+
 
   // Phase scores
   const phase1Solved = user.phase1Solved || 0;
   const phase2Solved = user.phase2Solved || 0;
   const phase1Score = user.phase1Score || 0;
   const phase2Score = user.phase2Score || 0;
+  const hasRoadmapProgress = phase1Solved + phase2Solved + phase1Score + phase2Score > 0 || solvedStatuses.length > 0;
+
+  const visibleTopics = showAllTopics ? topicStats : topicStats.slice(0, TOPICS_PREVIEW);
+  const visibleItems = filteredItems.slice(0, ledgerLimit);
+
+  const handleReset = async () => {
+    setResetting(true);
+    setResetMsg(null);
+    const res = await resetPhaseProgress({ confirm: resetText.trim() });
+    setResetting(false);
+    if (res.success) {
+      setResetMsg({ ok: true, text: res.message || "Progress reset." });
+      setResetOpen(false);
+      setResetText("");
+      router.refresh();
+    } else {
+      setResetMsg({ ok: false, text: res.error || "Could not reset progress." });
+    }
+  };
+
+  const phaseRows = [
+    { label: "Phase 1", range: "1–96", solved: phase1Solved, total: 96, pts: phase1Score, color: "var(--accent-cobalt)" },
+    { label: "Phase 2", range: "97–191", solved: phase2Solved, total: 95, pts: phase2Score, color: "var(--accent-acid)" },
+  ];
+  const diffRows = [
+    { label: "Easy", stat: difficultyStats.easy, color: "var(--accent-acid)" },
+    { label: "Medium", stat: difficultyStats.medium, color: "var(--accent-amber)" },
+    { label: "Hard", stat: difficultyStats.hard, color: "var(--accent-vermillion)" },
+  ];
+
+  const chipStyle = (active: boolean, activeBg: string, activeColor = "#FFF") => ({
+    padding: "0.35rem 0.8rem",
+    fontSize: "0.72rem",
+    background: active ? activeBg : "transparent",
+    color: active ? activeColor : "var(--text-primary)",
+    borderColor: active ? activeBg : "var(--border-editorial)",
+  });
+
+  const resetReady = !resetting && resetText.trim() === "RESET";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "2.5rem" }}>
-      {/* 1. PHASE & DIFFICULTY PROGRESS SECTION */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-          gap: "2rem",
-        }}
-      >
-        {/* Phase 1 & Phase 2 Breakdown */}
-        <div className="editorial-card" style={{ padding: "2rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.5rem" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
+      {/* 1. ROADMAP PROGRESS: phases + difficulty in one card, with reset */}
+      <div className="editorial-card" style={{ padding: "1.75rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.25rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <Layers size={18} color="var(--accent-cobalt)" />
             <h3 className="font-grotesk" style={{ fontSize: "1.1rem", textTransform: "uppercase", color: "var(--text-primary)" }}>
-              ROADMAP PHASES PROGRESS
+              ROADMAP PROGRESS
             </h3>
           </div>
-
-          {/* Phase 1 */}
-          <div style={{ marginBottom: "1.5rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-              <div>
-                <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.95rem" }}>Phase 1 (Problems 1–96)</span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--text-muted)", marginLeft: "0.5rem" }}>
-                  Core Foundations
-                </span>
-              </div>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem", color: "var(--accent-cobalt)", fontWeight: 700 }}>
-                {phase1Solved} / 96 Solved ({phase1Score} PTS)
-              </span>
-            </div>
-            <div className="progress-bar-bg" style={{ height: "6px", borderRadius: "3px", overflow: "hidden" }}>
-              <div
-                className="progress-bar-fill-cobalt"
-                style={{ width: `${Math.min(100, Math.round((phase1Solved / 96) * 100))}%` }}
-              />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-dim)", marginTop: "0.25rem" }}>
-              <span>{Math.round((phase1Solved / 96) * 100)}% Complete</span>
-              <span>{96 - phase1Solved} Remaining</span>
-            </div>
-          </div>
-
-          {/* Phase 2 */}
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-              <div>
-                <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.95rem" }}>Phase 2 (Problems 97–191)</span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--text-muted)", marginLeft: "0.5rem" }}>
-                  Advanced Mastery
-                </span>
-              </div>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem", color: "var(--accent-acid)", fontWeight: 700 }}>
-                {phase2Solved} / 95 Solved ({phase2Score} PTS)
-              </span>
-            </div>
-            <div className="progress-bar-bg" style={{ height: "6px", borderRadius: "3px", overflow: "hidden" }}>
-              <div
-                style={{
-                  height: "100%",
-                  background: "var(--accent-acid)",
-                  width: `${Math.min(100, Math.round((phase2Solved / 95) * 100))}%`,
-                  transition: "width 0.3s ease",
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-dim)", marginTop: "0.25rem" }}>
-              <span>{Math.round((phase2Solved / 95) * 100)}% Complete</span>
-              <span>{95 - phase2Solved} Remaining</span>
-            </div>
-          </div>
+          {!resetOpen && (
+            <button
+              type="button"
+              onClick={() => { setResetOpen(true); setResetMsg(null); }}
+              disabled={!hasRoadmapProgress}
+              className="btn-editorial-outline"
+              title={hasRoadmapProgress ? "Clear Phase 1 & 2 progress and start again" : "Nothing to reset yet"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.4rem",
+                padding: "0.4rem 0.85rem",
+                fontSize: "0.75rem",
+                color: "var(--accent-vermillion)",
+                borderColor: "var(--accent-vermillion)",
+                opacity: hasRoadmapProgress ? 1 : 0.45,
+                cursor: hasRoadmapProgress ? "pointer" : "not-allowed",
+              }}
+            >
+              <RotateCcw size={13} /> Reset Phases
+            </button>
+          )}
         </div>
 
-        {/* Difficulty Distribution Card */}
-        <div className="editorial-card" style={{ padding: "2rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.5rem" }}>
-            <TrendingUp size={18} color="var(--accent-amber)" />
-            <h3 className="font-grotesk" style={{ fontSize: "1.1rem", textTransform: "uppercase", color: "var(--text-primary)" }}>
-              DIFFICULTY POINTS DISTRIBUTION
-            </h3>
+        {resetOpen && (
+          <div
+            style={{
+              border: "2px solid var(--accent-vermillion)",
+              background: "rgba(255, 71, 87, 0.08)",
+              borderRadius: "6px",
+              padding: "1rem 1.1rem",
+              marginBottom: "1.25rem",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.7rem",
+            }}
+          >
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.78rem", color: "var(--text-primary)", fontWeight: 800, textTransform: "uppercase" }}>
+              Start the roadmap again?
+            </div>
+            <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.45 }}>
+              This clears all solved problems, daily missions and phase points ({(phase1Score + phase2Score).toLocaleString()} PTS will be removed from your score). Your streak, shields, badges and squads stay. This can&apos;t be undone.
+            </div>
+            <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
+              <input
+                type="text"
+                value={resetText}
+                onChange={(e) => setResetText(e.target.value)}
+                placeholder="Type RESET to confirm"
+                aria-label="Type RESET to confirm"
+                style={{
+                  flex: "1 1 180px",
+                  padding: "0.55rem 0.8rem",
+                  background: "var(--bg-paper)",
+                  border: "2px solid var(--border-neo-strong)",
+                  borderRadius: "6px",
+                  color: "var(--text-primary)",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "0.85rem",
+                  outline: "none",
+                }}
+              />
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={!resetReady}
+                className="btn-editorial-primary"
+                style={{
+                  padding: "0.55rem 1.1rem",
+                  fontSize: "0.8rem",
+                  background: "var(--accent-vermillion)",
+                  opacity: resetReady ? 1 : 0.5,
+                  cursor: resetReady ? "pointer" : "not-allowed",
+                }}
+              >
+                {resetting ? "RESETTING..." : "RESET"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setResetOpen(false); setResetText(""); setResetMsg(null); }}
+                className="btn-editorial-outline"
+                style={{ padding: "0.55rem 1rem", fontSize: "0.8rem" }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {resetMsg && (
+          <div
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: "0.8rem",
+              fontWeight: 800,
+              marginBottom: "1rem",
+              color: resetMsg.ok ? "var(--accent-acid)" : "var(--accent-vermillion)",
+            }}
+          >
+            {resetMsg.ok ? "✓" : "⚠️"} {resetMsg.text}
+          </div>
+        )}
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+            gap: "1.5rem 2rem",
+          }}
+        >
+          {/* Phases */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            {phaseRows.map((ph) => {
+              const pct = Math.min(100, Math.round((ph.solved / ph.total) * 100));
+              return (
+                <div key={ph.label}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.35rem", gap: "0.5rem" }}>
+                    <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.9rem" }}>
+                      {ph.label} <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-muted)" }}>#{ph.range}</span>
+                    </span>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.78rem", color: ph.color, fontWeight: 700, whiteSpace: "nowrap" }}>
+                      {ph.solved}/{ph.total} · {ph.pts} PTS
+                    </span>
+                  </div>
+                  <div className="progress-bar-bg" style={{ height: "6px", borderRadius: "3px", overflow: "hidden" }}>
+                    <div style={{ height: "100%", background: ph.color, width: `${pct}%`, transition: "width 0.3s ease" }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {/* Easy */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
-                <span className="badge-diff-easy">EASY (10 PTS EACH)</span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.8rem", color: "var(--accent-acid)", fontWeight: 700 }}>
-                  {difficultyStats.easy.count} / {difficultyStats.easy.total} ({difficultyStats.easy.points} PTS)
-                </span>
+          {/* Difficulty */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
+            {diffRows.map((d) => (
+              <div key={d.label}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
+                  <span className={`badge-diff-${d.label.toLowerCase()}`}>{d.label.toUpperCase()}</span>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: d.color, fontWeight: 700 }}>
+                    {d.stat.count}/{d.stat.total} · {d.stat.points} PTS
+                  </span>
+                </div>
+                <div className="progress-bar-bg" style={{ height: "4px" }}>
+                  <div
+                    style={{
+                      height: "100%",
+                      background: d.color,
+                      width: `${Math.min(100, Math.round((d.stat.count / d.stat.total) * 100))}%`,
+                    }}
+                  />
+                </div>
               </div>
-              <div className="progress-bar-bg" style={{ height: "4px" }}>
-                <div
-                  style={{
-                    height: "100%",
-                    background: "var(--accent-acid)",
-                    width: `${Math.min(100, Math.round((difficultyStats.easy.count / difficultyStats.easy.total) * 100))}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Medium */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
-                <span className="badge-diff-medium">MEDIUM (20 PTS EACH)</span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.8rem", color: "var(--accent-amber)", fontWeight: 700 }}>
-                  {difficultyStats.medium.count} / {difficultyStats.medium.total} ({difficultyStats.medium.points} PTS)
-                </span>
-              </div>
-              <div className="progress-bar-bg" style={{ height: "4px" }}>
-                <div
-                  style={{
-                    height: "100%",
-                    background: "var(--accent-amber)",
-                    width: `${Math.min(100, Math.round((difficultyStats.medium.count / difficultyStats.medium.total) * 100))}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Hard */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
-                <span className="badge-diff-hard">HARD (30 PTS EACH)</span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.8rem", color: "var(--accent-vermillion)", fontWeight: 700 }}>
-                  {difficultyStats.hard.count} / {difficultyStats.hard.total} ({difficultyStats.hard.points} PTS)
-                </span>
-              </div>
-              <div className="progress-bar-bg" style={{ height: "4px" }}>
-                <div
-                  style={{
-                    height: "100%",
-                    background: "var(--accent-vermillion)",
-                    width: `${Math.min(100, Math.round((difficultyStats.hard.count / difficultyStats.hard.total) * 100))}%`,
-                  }}
-                />
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* 3. TOPIC MASTERY ACCORDION / PILL GRID */}
-      <div className="editorial-card" style={{ padding: "2rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem", marginBottom: "1.25rem" }}>
-          <div>
-            <h3 className="font-grotesk" style={{ fontSize: "1.1rem", textTransform: "uppercase", color: "var(--text-primary)" }}>
-              TOPIC MASTERY & POINTS
-            </h3>
-            <p style={{ color: "var(--text-muted)", fontSize: "0.8rem", marginTop: "0.2rem" }}>
-              Click any topic to filter the points ledger below
-            </p>
-          </div>
-
+      {/* 2. TOPIC MASTERY (top topics, expandable) */}
+      <div className="editorial-card" style={{ padding: "1.75rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+          <h3 className="font-grotesk" style={{ fontSize: "1.1rem", textTransform: "uppercase", color: "var(--text-primary)" }}>
+            TOPIC MASTERY
+          </h3>
           {selectedTopic && (
             <button
               onClick={() => setSelectedTopic(null)}
               className="btn-editorial-outline"
-              style={{ padding: "0.3rem 0.75rem", fontSize: "0.75rem" }}
+              style={{ padding: "0.3rem 0.75rem", fontSize: "0.72rem" }}
             >
-              Clear Topic Filter: <strong>{selectedTopic}</strong> ✕
+              {selectedTopic} ✕
             </button>
           )}
         </div>
@@ -495,317 +553,141 @@ export function ProfileProgressSection({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-            gap: "0.75rem",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 200px), 1fr))",
+            gap: "0.65rem",
           }}
         >
-          {topicStats.map((t) => {
+          {visibleTopics.map((t) => {
             const isSelected = selectedTopic === t.topic;
             const pct = Math.round((t.solved / t.total) * 100) || 0;
             return (
               <div
                 key={t.topic}
                 onClick={() => setSelectedTopic(isSelected ? null : t.topic)}
+                title="Filter the points ledger by this topic"
                 style={{
                   background: isSelected ? "rgba(33, 72, 255, 0.15)" : "var(--bg-paper)",
                   border: isSelected ? "1px solid var(--accent-cobalt)" : "1px solid var(--border-editorial)",
-                  padding: "0.75rem 1rem",
+                  padding: "0.65rem 0.85rem",
                   borderRadius: "3px",
                   cursor: "pointer",
                   transition: "all 0.15s ease",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
-                  <span style={{ fontWeight: 700, fontSize: "0.85rem", color: isSelected ? "var(--accent-cobalt)" : "var(--text-primary)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem", gap: "0.5rem" }}>
+                  <span style={{ fontWeight: 700, fontSize: "0.82rem", color: isSelected ? "var(--accent-cobalt)" : "var(--text-primary)" }}>
                     {t.topic}
                   </span>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--accent-cobalt)", fontWeight: 700 }}>
-                    +{t.points} PTS
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                    {t.solved}/{t.total}
                   </span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-muted)", marginBottom: "0.35rem" }}>
-                  <span>{t.solved} / {t.total} Solved</span>
-                  <span>{pct}%</span>
                 </div>
                 <div className="progress-bar-bg" style={{ height: "3px" }}>
                   <div
                     className="progress-bar-fill-cobalt"
-                    style={{ width: `${pct}%`, background: pct === 100 ? "var(--accent-acid)" : "var(--accent-cobalt)" }}
+                    style={{ height: "100%", width: `${pct}%`, background: pct === 100 ? "var(--accent-acid)" : "var(--accent-cobalt)" }}
                   />
                 </div>
               </div>
             );
           })}
         </div>
+
+        {topicStats.length > TOPICS_PREVIEW && (
+          <button
+            onClick={() => setShowAllTopics((v) => !v)}
+            className="btn-editorial-outline"
+            style={{ marginTop: "0.9rem", padding: "0.35rem 0.85rem", fontSize: "0.72rem" }}
+          >
+            {showAllTopics ? "Show fewer" : `Show all ${topicStats.length} topics`}
+          </button>
+        )}
       </div>
 
-      {/* 4. MAIN ITEMIZED ACHIEVED POINTS LEDGER */}
-      <div className="editorial-card" style={{ padding: "2rem" }}>
-        {/* Ledger Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem", marginBottom: "1.5rem" }}>
-          <div>
-            <span className="editorial-stamp" style={{ borderColor: "var(--accent-cobalt)", color: "var(--accent-cobalt)", marginBottom: "0.4rem" }}>
-              DETAILED TRANSACTION LOG
-            </span>
-            <h3 className="font-grotesk" style={{ fontSize: "1.3rem", textTransform: "uppercase", color: "var(--text-primary)", marginTop: "0.2rem" }}>
-              ITEMIZED POINTS LEDGER ({filteredItems.length})
-            </h3>
-          </div>
+      {/* 3. POINTS LEDGER (compact) */}
+      <div className="editorial-card" style={{ padding: "1.75rem" }}>
+        <h3 className="font-grotesk" style={{ fontSize: "1.1rem", textTransform: "uppercase", color: "var(--text-primary)", marginBottom: "1rem" }}>
+          POINTS LEDGER ({filteredItems.length})
+        </h3>
 
-          {/* Sort Selector */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase" }}>
-              Sort:
-            </span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              style={{
-                background: "var(--bg-paper)",
-                color: "var(--text-primary)",
-                border: "1px solid var(--border-editorial)",
-                borderRadius: "2px",
-                padding: "0.4rem 0.75rem",
-                fontFamily: "var(--font-mono)",
-                fontSize: "0.8rem",
-                cursor: "pointer",
-              }}
-            >
-              <option value="NEWEST">Newest First</option>
-              <option value="POINTS_DESC">Highest Points</option>
-              <option value="OLDEST">Oldest First</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Filter Bar & Search */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "1rem",
-            marginBottom: "1.5rem",
-            borderBottom: "1px solid var(--border-editorial)",
-            paddingBottom: "1.5rem",
-          }}
-        >
-          {/* Search Box */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginBottom: "1.25rem" }}>
           <div style={{ position: "relative", width: "100%" }}>
             <Search
-              size={16}
-              style={{ position: "absolute", left: "0.9rem", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }}
+              size={15}
+              style={{ position: "absolute", left: "0.85rem", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }}
             />
             <input
               type="text"
-              placeholder="Search points by problem title, topic, or reason..."
+              placeholder="Search by problem, topic or reason..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setSearchQuery(e.target.value); setLedgerLimit(LEDGER_PAGE); }}
               style={{
                 width: "100%",
-                padding: "0.75rem 0.9rem 0.75rem 2.4rem",
+                padding: "0.6rem 0.9rem 0.6rem 2.3rem",
                 background: "var(--bg-paper)",
                 border: "1px solid var(--border-editorial)",
                 borderRadius: "3px",
                 color: "var(--text-primary)",
                 fontFamily: "var(--font-mono)",
-                fontSize: "0.85rem",
+                fontSize: "0.82rem",
               }}
             />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                style={{
-                  position: "absolute",
-                  right: "0.75rem",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--text-muted)",
-                  cursor: "pointer",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: "0.8rem",
-                }}
-              >
-                Clear
-              </button>
-            )}
           </div>
 
-          {/* Type Filter Tabs */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            <button
-              onClick={() => setFilterType("ALL")}
-              className="btn-editorial-outline"
-              style={{
-                padding: "0.4rem 0.9rem",
-                fontSize: "0.75rem",
-                background: filterType === "ALL" ? "var(--accent-cobalt)" : "transparent",
-                color: filterType === "ALL" ? "#FFF" : "var(--text-primary)",
-                borderColor: filterType === "ALL" ? "var(--accent-cobalt)" : "var(--border-editorial)",
-              }}
-            >
-              All Achieved ({allAchievedPoints.length})
-            </button>
-            <button
-              onClick={() => setFilterType("PROBLEMS")}
-              className="btn-editorial-outline"
-              style={{
-                padding: "0.4rem 0.9rem",
-                fontSize: "0.75rem",
-                background: filterType === "PROBLEMS" ? "var(--accent-cobalt)" : "transparent",
-                color: filterType === "PROBLEMS" ? "#FFF" : "var(--text-primary)",
-                borderColor: filterType === "PROBLEMS" ? "var(--accent-cobalt)" : "var(--border-editorial)",
-              }}
-            >
-              Problem Solves ({solvedStatuses.length})
-            </button>
-            <button
-              onClick={() => setFilterType("DAILY")}
-              className="btn-editorial-outline"
-              style={{
-                padding: "0.4rem 0.9rem",
-                fontSize: "0.75rem",
-                background: filterType === "DAILY" ? "var(--accent-acid)" : "transparent",
-                color: filterType === "DAILY" ? "#0A0B10" : "var(--text-primary)",
-                borderColor: filterType === "DAILY" ? "var(--accent-acid)" : "var(--border-editorial)",
-              }}
-            >
-              Daily Bonuses ({completedDailies.length})
-            </button>
-            <button
-              onClick={() => setFilterType("DUELS_BADGES")}
-              className="btn-editorial-outline"
-              style={{
-                padding: "0.4rem 0.9rem",
-                fontSize: "0.75rem",
-                background: filterType === "DUELS_BADGES" ? "var(--accent-amber)" : "transparent",
-                color: filterType === "DUELS_BADGES" ? "#0A0B10" : "var(--text-primary)",
-                borderColor: filterType === "DUELS_BADGES" ? "var(--accent-amber)" : "var(--border-editorial)",
-              }}
-            >
-              Duels & Badges ({wonDuels.length + userAchievements.length})
-            </button>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+            {[
+              { key: "ALL", label: `All (${allAchievedPoints.length})`, bg: "var(--accent-cobalt)", fg: "#FFF" },
+              { key: "PROBLEMS", label: `Problems (${solvedStatuses.length})`, bg: "var(--accent-cobalt)", fg: "#FFF" },
+              { key: "DAILY", label: `Daily (${completedDailies.length})`, bg: "var(--accent-acid)", fg: "#0A0B10" },
+              { key: "DUELS_BADGES", label: `Duels & Badges (${wonDuels.length + userAchievements.length})`, bg: "var(--accent-amber)", fg: "#0A0B10" },
+            ].map((c) => (
+              <button
+                key={c.key}
+                onClick={() => { setFilterType(c.key); setLedgerLimit(LEDGER_PAGE); }}
+                className="btn-editorial-outline"
+                style={chipStyle(filterType === c.key, c.bg, c.fg)}
+              >
+                {c.label}
+              </button>
+            ))}
           </div>
-
-          {/* Secondary Difficulty Filter (When Problem Solves is active or ALL) */}
-          {(filterType === "ALL" || filterType === "PROBLEMS") && (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-dim)", textTransform: "uppercase" }}>
-                Difficulty:
-              </span>
-              <button
-                onClick={() => setFilterDifficulty("ALL")}
-                style={{
-                  background: filterDifficulty === "ALL" ? "rgba(245, 242, 235, 0.15)" : "transparent",
-                  color: filterDifficulty === "ALL" ? "var(--text-primary)" : "var(--text-muted)",
-                  border: "1px solid var(--border-editorial)",
-                  padding: "0.2rem 0.6rem",
-                  borderRadius: "2px",
-                  fontSize: "0.7rem",
-                  fontFamily: "var(--font-mono)",
-                  cursor: "pointer",
-                }}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setFilterDifficulty("Easy")}
-                style={{
-                  background: filterDifficulty === "Easy" ? "rgba(16, 185, 129, 0.2)" : "transparent",
-                  color: filterDifficulty === "Easy" ? "var(--accent-acid)" : "var(--text-muted)",
-                  border: "1px solid rgba(16, 185, 129, 0.3)",
-                  padding: "0.2rem 0.6rem",
-                  borderRadius: "2px",
-                  fontSize: "0.7rem",
-                  fontFamily: "var(--font-mono)",
-                  cursor: "pointer",
-                }}
-              >
-                Easy (+10)
-              </button>
-              <button
-                onClick={() => setFilterDifficulty("Medium")}
-                style={{
-                  background: filterDifficulty === "Medium" ? "rgba(255, 158, 0, 0.2)" : "transparent",
-                  color: filterDifficulty === "Medium" ? "var(--accent-amber)" : "var(--text-muted)",
-                  border: "1px solid rgba(255, 158, 0, 0.3)",
-                  padding: "0.2rem 0.6rem",
-                  borderRadius: "2px",
-                  fontSize: "0.7rem",
-                  fontFamily: "var(--font-mono)",
-                  cursor: "pointer",
-                }}
-              >
-                Medium (+20)
-              </button>
-              <button
-                onClick={() => setFilterDifficulty("Hard")}
-                style={{
-                  background: filterDifficulty === "Hard" ? "rgba(255, 55, 20, 0.2)" : "transparent",
-                  color: filterDifficulty === "Hard" ? "var(--accent-vermillion)" : "var(--text-muted)",
-                  border: "1px solid rgba(255, 55, 20, 0.3)",
-                  padding: "0.2rem 0.6rem",
-                  borderRadius: "2px",
-                  fontSize: "0.7rem",
-                  fontFamily: "var(--font-mono)",
-                  cursor: "pointer",
-                }}
-              >
-                Hard (+30)
-              </button>
-            </div>
-          )}
         </div>
 
-        {/* List of Achieved Points */}
         {filteredItems.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "3rem 1.5rem", color: "var(--text-muted)" }}>
-            <div style={{ fontSize: "2.5rem", marginBottom: "0.75rem" }}>⚔️</div>
-            <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "1.1rem", marginBottom: "0.4rem" }}>
-              No Achieved Points Found
-            </div>
-            <p style={{ fontSize: "0.85rem", maxWidth: "450px", margin: "0 auto" }}>
-              {allAchievedPoints.length === 0
-                ? "You haven't earned points yet. Solve problems from Striver's 191 SDE Sheet or complete daily missions on LeetCode to build your point ledger!"
-                : "No point achievements matched your current search and filter criteria. Try clearing your filters."}
-            </p>
+          <div style={{ textAlign: "center", padding: "2rem 1rem", color: "var(--text-muted)", fontSize: "0.85rem" }}>
+            <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>⚔️</div>
             {allAchievedPoints.length === 0 ? (
-              <Link
-                href="/problems"
-                className="btn-editorial-primary"
-                style={{ marginTop: "1.5rem", display: "inline-flex", fontSize: "0.85rem", padding: "0.6rem 1.2rem" }}
-              >
-                Open 191 SDE Sheet
-              </Link>
+              <>
+                <div style={{ marginBottom: "1rem" }}>No points yet. Solve problems from the 191 SDE Sheet to fill your ledger.</div>
+                <Link href="/problems" className="btn-editorial-primary" style={{ display: "inline-flex", fontSize: "0.8rem", padding: "0.55rem 1.1rem" }}>
+                  Open 191 SDE Sheet
+                </Link>
+              </>
             ) : (
-              <button
-                onClick={() => {
-                  setFilterType("ALL");
-                  setFilterDifficulty("ALL");
-                  setSelectedTopic(null);
-                  setSearchQuery("");
-                }}
-                className="btn-editorial-outline"
-                style={{ marginTop: "1.5rem", fontSize: "0.8rem" }}
-              >
-                Reset All Filters
-              </button>
+              <>
+                <div style={{ marginBottom: "1rem" }}>Nothing matches your filters.</div>
+                <button
+                  onClick={() => { setFilterType("ALL"); setSelectedTopic(null); setSearchQuery(""); }}
+                  className="btn-editorial-outline"
+                  style={{ fontSize: "0.78rem" }}
+                >
+                  Clear filters
+                </button>
+              </>
             )}
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-            {filteredItems.map((item) => {
-              const formattedDate = item.date.toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              });
-              const formattedTime = item.date.toLocaleTimeString("en-US", {
-                hour: "2-digit",
-                minute: "2-digit",
-              });
-
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+            {visibleItems.map((item) => {
+              const formattedDate = item.date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+              const pointsColor =
+                item.type === "DAILY_BONUS"
+                  ? "var(--accent-acid)"
+                  : item.type === "DUEL"
+                  ? "var(--accent-vermillion)"
+                  : item.type === "ACHIEVEMENT"
+                  ? "var(--accent-amber)"
+                  : "var(--accent-cobalt)";
               return (
                 <div
                   key={item.id}
@@ -814,140 +696,54 @@ export function ProfileProgressSection({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    padding: "1rem 1.25rem",
+                    gap: "0.75rem",
+                    padding: "0.7rem 1rem",
                     borderRadius: "4px",
                     background: "var(--bg-paper)",
                     border: "1px solid var(--border-editorial)",
-                    transition: "all 0.15s ease",
                   }}
                 >
-                  {/* Left: Type Icon & Details */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: 1, minWidth: "240px" }}>
-                    {/* Point Badge Icon */}
-                    <div
-                      style={{
-                        width: "42px",
-                        height: "42px",
-                        borderRadius: "4px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        background:
-                          item.type === "PROBLEM"
-                            ? item.difficulty === "Easy"
-                              ? "rgba(16, 185, 129, 0.12)"
-                              : item.difficulty === "Hard"
-                              ? "rgba(255, 55, 20, 0.12)"
-                              : "rgba(255, 158, 0, 0.12)"
-                            : item.type === "DAILY_BONUS"
-                            ? "rgba(16, 185, 129, 0.15)"
-                            : item.type === "DUEL"
-                            ? "rgba(255, 55, 20, 0.15)"
-                            : "rgba(33, 72, 255, 0.15)",
-                        border:
-                          item.type === "PROBLEM"
-                            ? item.difficulty === "Easy"
-                              ? "1px solid rgba(16, 185, 129, 0.3)"
-                              : item.difficulty === "Hard"
-                              ? "1px solid rgba(255, 55, 20, 0.3)"
-                              : "1px solid rgba(255, 158, 0, 0.3)"
-                            : "1px solid var(--border-editorial-strong)",
-                        fontSize: "1.2rem",
-                        flexShrink: 0,
-                      }}
-                    >
-                      {item.icon || (item.type === "PROBLEM" ? <CheckCircle2 size={20} color={item.difficulty === "Easy" ? "var(--accent-acid)" : item.difficulty === "Hard" ? "var(--accent-vermillion)" : "var(--accent-amber)"} /> : <Zap size={20} color="var(--accent-cobalt)" />)}
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: "1.05rem", flexShrink: 0, width: "22px", textAlign: "center" }}>
+                      {item.icon || (item.type === "PROBLEM" ? (
+                        <CheckCircle2 size={18} color={item.difficulty === "Easy" ? "var(--accent-acid)" : item.difficulty === "Hard" ? "var(--accent-vermillion)" : "var(--accent-amber)"} />
+                      ) : (
+                        <Zap size={18} color="var(--accent-cobalt)" />
+                      ))}
                     </div>
-
-                    {/* Title & Metadata */}
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-                        {item.problemId ? (
-                          <Link
-                            href={`/problems/${item.problemId}`}
-                            style={{
-                              fontWeight: 700,
-                              color: "var(--text-primary)",
-                              fontSize: "0.95rem",
-                              textDecoration: "none",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "0.3rem",
-                            }}
-                          >
-                            <span>{item.title}</span>
-                            <ArrowUpRight size={13} color="var(--accent-cobalt)" />
-                          </Link>
-                        ) : (
-                          <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.95rem" }}>
-                            {item.title}
-                          </span>
-                        )}
-
-                        {item.difficulty && (
-                          <span
-                            className={
-                              item.difficulty === "Easy"
-                                ? "badge-diff-easy"
-                                : item.difficulty === "Hard"
-                                ? "badge-diff-hard"
-                                : "badge-diff-medium"
-                            }
-                            style={{ fontSize: "0.65rem", padding: "0.1rem 0.4rem" }}
-                          >
-                            {item.difficulty}
-                          </span>
-                        )}
-
-                        {item.tagLabel && !item.difficulty && (
-                          <span
-                            className="editorial-stamp"
-                            style={{
-                              fontSize: "0.65rem",
-                              padding: "0.1rem 0.4rem",
-                              borderColor: "var(--border-editorial)",
-                              color: "var(--text-secondary)",
-                            }}
-                          >
-                            {item.tagLabel}
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
-                        {item.subtitle}
+                    <div style={{ minWidth: 0 }}>
+                      {item.problemId ? (
+                        <Link
+                          href={`/problems/${item.problemId}`}
+                          style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.88rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                        >
+                          <span>{item.title}</span>
+                          <ArrowUpRight size={12} color="var(--accent-cobalt)" />
+                        </Link>
+                      ) : (
+                        <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.88rem" }}>{item.title}</span>
+                      )}
+                      <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-muted)", marginTop: "0.15rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {item.difficulty ? `${item.difficulty} · ` : ""}{item.topic || item.tagLabel || item.subtitle} · {formattedDate}
                       </div>
                     </div>
                   </div>
-
-                  {/* Right: Points Badge & Timestamp */}
-                  <div style={{ textAlign: "right", flexShrink: 0 }}>
-                    <div
-                      className="font-serif"
-                      style={{
-                        fontSize: "1.4rem",
-                        color:
-                          item.type === "DAILY_BONUS"
-                            ? "var(--accent-acid)"
-                            : item.type === "DUEL"
-                            ? "var(--accent-vermillion)"
-                            : item.type === "ACHIEVEMENT"
-                            ? "var(--accent-amber)"
-                            : "var(--accent-cobalt)",
-                        lineHeight: 1,
-                        fontWeight: 700,
-                      }}
-                    >
-                      +{item.points}{" "}
-                      <span style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono)" }}>PTS</span>
-                    </div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", color: "var(--text-dim)", marginTop: "0.25rem" }}>
-                      {formattedDate} • {formattedTime}
-                    </div>
+                  <div className="font-serif" style={{ fontSize: "1.15rem", color: pointsColor, fontWeight: 700, flexShrink: 0 }}>
+                    +{item.points} <span style={{ fontSize: "0.68rem", fontFamily: "var(--font-mono)" }}>PTS</span>
                   </div>
                 </div>
               );
             })}
+
+            {filteredItems.length > ledgerLimit && (
+              <button
+                onClick={() => setLedgerLimit((n) => n + LEDGER_PAGE * 2)}
+                className="btn-editorial-outline"
+                style={{ alignSelf: "center", marginTop: "0.4rem", padding: "0.4rem 1rem", fontSize: "0.75rem" }}
+              >
+                Show more ({filteredItems.length - ledgerLimit} left)
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
-import { adminDb } from "@/lib/firebase-admin";
+import { adminDb, FieldValue } from "@/lib/firebase-admin";
+import { db } from "@/lib/db";
 import { calculateLevel } from "@/lib/xp";
 import { checkRateLimit, RATE_LIMIT_CONFIGS } from "@/lib/ratelimit";
 
@@ -81,8 +82,9 @@ export async function resetPhaseProgress(input: { confirm: string }) {
         phase2Solved: 0,
         phase1Score: 0,
         phase2Score: 0,
-        // Restart the personal 64-day calendar (Phase 1 Day 1 = today). Squad calendars are shared and untouched.
-        phase1StartDate: new Date().toISOString().slice(0, 10),
+        // Clear the personal calendar: the Daily 3 page shows a Start button until the
+        // user starts again. Squad calendars are shared and untouched.
+        phase1StartDate: FieldValue.delete(),
         updatedAt: new Date(),
       });
     });
@@ -95,5 +97,40 @@ export async function resetPhaseProgress(input: { confirm: string }) {
     revalidatePath(path);
   }
 
-  return { success: true, message: "Roadmap progress reset. Phase 1 starts fresh!" };
+  return { success: true, message: "Roadmap reset. Press Start on the Daily 3 page when you're ready." };
+}
+
+/**
+ * Starts the signed-in solo user's 64-day roadmap: Phase 1 Day 1 = today (UTC).
+ * Squad members follow their squad's calendar, so this is only for solo users.
+ */
+export async function startRoadmap() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { success: false, error: "Authentication required." };
+  }
+
+  const membership = await db.groupMember.findFirst({ where: { userId: user.id } });
+  if (membership) {
+    return { success: false, error: "You're in a squad, so your phases follow the squad's start date." };
+  }
+
+  if (user.phase1StartDate) {
+    return { success: true, message: "Your roadmap is already running." };
+  }
+
+  try {
+    await adminDb.collection("users").doc(user.id).update({
+      phase1StartDate: new Date().toISOString().slice(0, 10),
+      updatedAt: new Date(),
+    });
+  } catch (err) {
+    console.error("[START_ROADMAP_ERROR]", err);
+    return { success: false, error: "Could not start your roadmap. Please try again." };
+  }
+
+  for (const path of ["/dashboard", "/profile", "/problems"]) {
+    revalidatePath(path);
+  }
+  return { success: true, message: "Phase 1 has begun. Here are today's three!" };
 }

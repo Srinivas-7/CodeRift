@@ -291,6 +291,33 @@ export async function getOrCreateDailyChallenge(userId: string, groupIdInput?: s
   let teamAnchor: any = group;
   if (!teamAnchor) {
     const user = await db.user.findUnique({ where: { id: userId } });
+
+    // Solo roadmap hasn't been started yet: wait for the user to press Start.
+    // (Users with existing progress keep their account-creation calendar.)
+    if (!user?.phase1StartDate && !(user?.totalSolved > 0)) {
+      const preview = calculateTeamPhaseInfo(formatDateToUtcStr(new Date()));
+      return {
+        daily: null,
+        problems: [],
+        solvedCount: 0,
+        totalCount: 0,
+        dayNumber: 1,
+        phase: 1 as const,
+        phaseDay: 1,
+        overallDay: 1,
+        isComplete: false,
+        isCompetitionComplete: false,
+        notStarted: true,
+        todayStr: preview.todayStr,
+        nextResetIso: preview.nextResetIso,
+        phase1StartDate: preview.phase1StartDate,
+        phase1EndDate: preview.phase1EndDate,
+        phase2StartDate: preview.phase2StartDate,
+        phase2EndDate: preview.phase2EndDate,
+        group: null,
+      };
+    }
+
     const personalStart = user?.phase1StartDate || user?.createdAt;
     teamAnchor = {
       phase1StartDate: personalStart ? formatDateToUtcStr(new Date(personalStart)) : "2026-09-01",
@@ -312,6 +339,7 @@ export async function getOrCreateDailyChallenge(userId: string, groupIdInput?: s
       overallDay,
       isComplete: true,
       isCompetitionComplete: true,
+      notStarted: false,
       todayStr,
       nextResetIso,
       phase1StartDate,
@@ -427,6 +455,7 @@ export async function getOrCreateDailyChallenge(userId: string, groupIdInput?: s
     overallDay,
     isComplete: isAllSolved || daily.completed,
     isCompetitionComplete: false,
+    notStarted: false,
     todayStr,
     nextResetIso,
     phase1StartDate,

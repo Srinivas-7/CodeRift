@@ -416,8 +416,8 @@ export function ProfileProgressSection({
             </div>
             <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.45 }}>
               {hasRoadmapProgress
-                ? `This clears all solved problems, daily missions and phase points (${(phase1Score + phase2Score).toLocaleString()} PTS will be removed from your score) and restarts Phase 1 Day 1 from today.`
-                : "This restarts your 64-day roadmap so Phase 1 Day 1 begins today."}{" "}
+                ? `This clears all solved problems, daily missions and phase points (${(phase1Score + phase2Score).toLocaleString()} PTS will be removed from your score). You can start Phase 1 again from the Daily 3 page.`
+                : "This clears your 64-day roadmap calendar. You can start Phase 1 again from the Daily 3 page."}{" "}
               Your streak, shields, badges and squads stay. This can&apos;t be undone.
             </div>
             <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { getProblemPlatformInfo } from "@/lib/platform";
 import Link from "next/link";
 import { DailyResetCountdown } from "@/components/dashboard/DailyResetCountdown";
+import { StartRoadmapCard } from "@/components/dashboard/StartRoadmapCard";
 import {
   Flame,
   Shield,
@@ -270,7 +271,7 @@ export default async function DashboardPage() {
         >
           <div>
             <span className="editorial-stamp" style={{ marginBottom: "0.6rem" }}>
-              {dailyData.phase ? `PHASE ${dailyData.phase} // DAY ${(dailyData.phaseDay || 1).toString().padStart(2, "0")} OF 32` : `SDE SHEET DAY ${(dailyData.dayNumber || 1).toString().padStart(2, "0")}`} // EXACT SEQUENCE
+              {dailyData.notStarted ? "PHASE 1 // NOT STARTED" : dailyData.phase ? `PHASE ${dailyData.phase} // DAY ${(dailyData.phaseDay || 1).toString().padStart(2, "0")} OF 32` : `SDE SHEET DAY ${(dailyData.dayNumber || 1).toString().padStart(2, "0")}`} // EXACT SEQUENCE
             </span>
             <h2
               className="font-pixel"
@@ -293,10 +294,14 @@ export default async function DashboardPage() {
               color: dailyData.isComplete ? "var(--accent-acid)" : "var(--accent-purple)",
             }}
           >
-            {dailyData.solvedCount} / {dailyData.totalCount ? dailyData.totalCount.toString().padStart(2, "0") : "03"} COMPLETED {dailyData.isComplete && "🎉"}
+            {!dailyData.notStarted && <>{dailyData.solvedCount} / {dailyData.totalCount ? dailyData.totalCount.toString().padStart(2, "0") : "03"} COMPLETED {dailyData.isComplete && "🎉"}</>}
           </div>
         </div>
 
+        {dailyData.notStarted ? (
+          <StartRoadmapCard phase1EndDate={dailyData.phase1EndDate} phase2EndDate={dailyData.phase2EndDate} />
+        ) : (
+        <>
         {/* Live Daily Reset Timer & Status Banner */}
         <DailyResetCountdown
           nextResetIso={dailyData.nextResetIso}
@@ -455,6 +460,8 @@ export default async function DashboardPage() {
             );
           })}
         </div>
+        </>
+        )}
       </div>
 
       {/* 4. THREE-COLUMN EDITORIAL ROSTER (Squad Standings | You vs Yesterday | 191 Roadmap) */}

@@ -20,7 +20,7 @@ export default async function LeaderboardPage() {
 
   // Fetch Primary Group Members
   let myGroupMembers: any[] = [];
-  let myGroupName = "DSA Warriors";
+  let myGroupName = "";
 
   if (user) {
     try {
@@ -39,7 +39,7 @@ export default async function LeaderboardPage() {
 
       if (primaryMembership?.group) {
         myGroupMembers = primaryMembership.group.members || [];
-        myGroupName = primaryMembership.group.name || "DSA Warriors";
+        myGroupName = primaryMembership.group.name || "Squad";
       }
     } catch (err) {
       console.error("Group leaderboard fetch error:", err);

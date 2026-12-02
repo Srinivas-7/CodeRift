@@ -18,11 +18,13 @@ export function LeaderboardClient({
   globalUsers,
   currentUser,
 }: LeaderboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"MY_GROUP" | "GLOBAL">("MY_GROUP");
+  const hasSquad = myGroupMembers.length > 0;
+  const [activeTab, setActiveTab] = useState<"MY_GROUP" | "GLOBAL">(hasSquad ? "MY_GROUP" : "GLOBAL");
+  const showNoSquad = activeTab === "MY_GROUP" && !hasSquad;
 
   const displayList =
-    activeTab === "MY_GROUP" && myGroupMembers.length > 0
-      ? myGroupMembers.map((m) => m.user)
+    activeTab === "MY_GROUP"
+      ? myGroupMembers.map((m) => m.user).filter(Boolean)
       : globalUsers;
 
   const sortedList = [...displayList].sort((a, b) => compareLeaderboardRank(a, b));
@@ -93,7 +95,7 @@ export function LeaderboardClient({
               transition: "all 0.15s ease",
             }}
           >
-            <Users size={15} /> MY SQUAD ({myGroupName || "Squad"})
+            <Users size={15} /> {hasSquad ? `MY SQUAD (${myGroupName || "Squad"})` : "MY SQUAD"}
           </button>
 
           <button
@@ -119,7 +121,33 @@ export function LeaderboardClient({
         </div>
       </div>
 
-      {sortedList.length === 0 ? (
+      {showNoSquad ? (
+        <div
+          className="editorial-card"
+          style={{
+            maxWidth: "600px",
+            margin: "0 auto",
+            textAlign: "center",
+            padding: "4rem 2rem",
+          }}
+        >
+          <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>🛡️</div>
+          <h3 className="font-pixel" style={{ fontSize: "1.8rem", textTransform: "uppercase", color: "var(--text-primary)", marginBottom: "0.5rem" }}>
+            NO SQUAD YET
+          </h3>
+          <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", marginBottom: "2rem" }}>
+            You&apos;re not in a squad. Create one or join with an invite code to compete with friends — or check the Global Arena.
+          </p>
+          <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
+            <Link href="/groups" className="btn-editorial-primary">
+              CREATE OR JOIN SQUAD →
+            </Link>
+            <button onClick={() => setActiveTab("GLOBAL")} className="btn-editorial-outline">
+              VIEW GLOBAL ARENA
+            </button>
+          </div>
+        </div>
+      ) : sortedList.length === 0 ? (
         <div
           className="editorial-card"
           style={{

@@ -40,7 +40,22 @@ export async function loginWithFirebaseAuth(input: FirebaseAuthInput) {
       // credentials, so only enable it when they are configured.
       decoded = await adminAuth.verifyIdToken(input.idToken.trim(), hasAdminCredentials());
     } catch (tokenErr: any) {
-      console.error("[AUTH_TOKEN_INVALID]", tokenErr?.code || "unknown", tokenErr?.message);
+      const code: string = tokenErr?.code || "";
+      const isTokenProblem = [
+        "auth/id-token-expired",
+        "auth/id-token-revoked",
+        "auth/argument-error",
+        "auth/user-disabled",
+        "auth/user-not-found",
+      ].includes(code);
+      console.error("[AUTH_TOKEN_INVALID]", code || "no-code", tokenErr?.message);
+      if (!isTokenProblem) {
+        // Admin SDK init / credential / permission failure — not the user's fault.
+        return {
+          success: false,
+          error: "Sign-in is temporarily unavailable due to a server configuration issue.",
+        };
+      }
       return { success: false, error: "Authentication failed. Invalid or expired session." };
     }
 

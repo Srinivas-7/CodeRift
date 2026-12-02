@@ -27,6 +27,19 @@ export function warnMissingCredentialsOnce() {
   }
 }
 
+/**
+ * Normalizes env values pasted into hosting dashboards (e.g. Vercel):
+ * trims whitespace/newlines and strips one layer of wrapping quotes.
+ */
+function cleanEnv(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  let v = value.trim();
+  if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) {
+    v = v.slice(1, -1).trim();
+  }
+  return v || undefined;
+}
+
 export function getAdminApp(): App {
   if (_adminApp) return _adminApp;
   if (getApps().length > 0) {
@@ -35,9 +48,9 @@ export function getAdminApp(): App {
   }
 
   const isProduction = process.env.NODE_ENV === "production";
-  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const rawKey = process.env.FIREBASE_PRIVATE_KEY;
+  const projectId = cleanEnv(process.env.FIREBASE_PROJECT_ID) || cleanEnv(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+  const clientEmail = cleanEnv(process.env.FIREBASE_CLIENT_EMAIL);
+  const rawKey = cleanEnv(process.env.FIREBASE_PRIVATE_KEY);
   const privateKey = rawKey ? rawKey.replace(/\\n/g, "\n") : undefined;
 
   // Strict check in production: Service account credentials MUST be present

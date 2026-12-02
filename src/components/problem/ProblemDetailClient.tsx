@@ -541,6 +541,7 @@ export function ProblemDetailClient({
               border: "2px solid var(--accent-acid)",
               borderRadius: "4px",
               boxShadow: "20px 20px 0px rgba(16, 185, 129, 0.25)",
+              ["--ticket-shadow-x" as any]: "17px",
             }}
             onClick={(e) => e.stopPropagation()}
           >

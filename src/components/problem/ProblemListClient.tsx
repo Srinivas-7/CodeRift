@@ -651,6 +651,7 @@ export function ProblemListClient({
               background: "var(--bg-surface)",
               border: "3px solid var(--accent-vermillion)",
               boxShadow: "8px 8px 0px var(--shadow-neo)",
+              ["--ticket-shadow-x" as any]: "9px",
               textAlign: "left",
             }}
             onClick={(e) => e.stopPropagation()}

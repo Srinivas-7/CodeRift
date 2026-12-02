@@ -187,6 +187,7 @@ export function LeetCodeConnectModal({
           border: "2px solid #FFA116",
           borderRadius: "6px",
           boxShadow: "0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(255, 161, 22, 0.2)",
+          ["--ticket-shadow-x" as any]: "0px",
           position: "relative",
           animation: "modalFadeIn 0.2s ease-out",
         }}

@@ -1,0 +1,72 @@
+/*
+ * Ticket-style pop-ups.
+ * Every pop-up panel (the direct child of .modal-overlay) gets:
+ *   - two punched semicircle notches on the left/right edges
+ *   - a dashed "perforation" line running just inside the border
+ * Notch height can be tuned per pop-up with  style={{ "--ticket-notch-y": "40%" }}.
+ */
+
+.modal-overlay > * {
+  --ticket-hole: #0b0d16;           /* matches the dimmed backdrop behind pop-ups */
+  --ticket-notch: 16px;             /* notch radius */
+  --ticket-shadow-x: 0px;           /* how far the right notch reaches into an offset (non-blurred) shadow */
+  --ticket-notch-y: 50%;
+  position: relative;
+  outline: 2px dashed rgba(255, 255, 255, 0.14);
+  outline-offset: -11px;
+}
+
+/* Cards with the default 5px neo-brutalist offset shadow */
+.modal-overlay > .editorial-card,
+.modal-overlay > .arena-card {
+  --ticket-shadow-x: 6px;
+}
+
+/* Admin pop-ups use .arena-card, which had no styles of its own */
+.modal-overlay > .arena-card {
+  background: var(--bg-surface);
+  border: 3px solid var(--border-neo-strong);
+  border-radius: 6px;
+  box-shadow: 5px 5px 0px var(--shadow-neo);
+}
+
+[data-theme="light"] .modal-overlay > * {
+  outline-color: rgba(0, 0, 0, 0.16);
+}
+
+/* Notches: a circle in the backdrop colour, clipped to the half inside the panel */
+.modal-overlay > *::before,
+.modal-overlay > *::after {
+  content: "";
+  position: absolute;
+  top: var(--ticket-notch-y);
+  width: calc(var(--ticket-notch) * 2);
+  height: calc(var(--ticket-notch) * 2);
+  margin-top: calc(var(--ticket-notch) * -1);
+  border-radius: 50%;
+  background: var(--ticket-hole);
+  border-style: solid;
+  border-width: 2.5px;
+  border-color: inherit;            /* same colour as this pop-up's own border */
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.modal-overlay > *::before {
+  left: calc(var(--ticket-notch) * -1 - 1px);
+  clip-path: inset(-4px -4px -4px calc(var(--ticket-notch) + 1px));
+}
+
+/* The right notch also bites through the offset drop shadow so the cut reads clearly */
+.modal-overlay > *::after {
+  right: calc(var(--ticket-notch) * -1 - 1px);
+  clip-path: inset(-4px calc(var(--ticket-notch) + 1px - var(--ticket-shadow-x)) -4px -4px);
+}
+
+@media (max-width: 640px) {
+  .modal-overlay > * {
+    --ticket-notch: 12px;
+    outline-offset: -8px;
+  }
+}

@@ -248,6 +248,7 @@ export function SeasonsClient({ initialSeason }: SeasonsClientProps) {
               border: "2px solid var(--accent-cobalt)",
               borderRadius: "4px",
               boxShadow: "0 20px 50px rgba(0, 0, 0, 0.8)",
+              ["--ticket-shadow-x" as any]: "0px",
             }}
             onClick={(e) => e.stopPropagation()}
           >

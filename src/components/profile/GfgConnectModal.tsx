@@ -191,6 +191,7 @@ export function GfgConnectModal({
           border: "2px solid #2F8D46",
           borderRadius: "6px",
           boxShadow: "0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(47, 141, 70, 0.25)",
+          ["--ticket-shadow-x" as any]: "0px",
           position: "relative",
           animation: "modalFadeIn 0.2s ease-out",
         }}

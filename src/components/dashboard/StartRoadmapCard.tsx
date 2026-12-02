@@ -74,6 +74,7 @@ export function StartRoadmapCard({ phase1EndDate, phase2EndDate }: StartRoadmapC
 
       {open && (
         <div
+          className="modal-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="start-roadmap-title"
@@ -99,6 +100,7 @@ export function StartRoadmapCard({ phase1EndDate, phase2EndDate }: StartRoadmapC
               borderRadius: "8px",
               boxShadow: "6px 6px 0px var(--accent-purple)",
               padding: "1.75rem 1.5rem 1.5rem",
+          ["--ticket-shadow-x" as any]: "7px",
               position: "relative",
             }}
           >

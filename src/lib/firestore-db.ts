@@ -1121,8 +1121,19 @@ const notificationService = {
   },
 
   async count(args?: { where?: { userId?: string; read?: boolean; type?: string } }) {
-    const list = await notificationService.findMany(args);
-    return list.length;
+    if (!hasAdminCredentials()) return 0;
+    // Server-side aggregation: one round trip, no documents transferred.
+    let queryRef: FirebaseFirestore.Query = adminDb.collection("notifications");
+    if (args?.where?.userId) queryRef = queryRef.where("userId", "==", args.where.userId);
+    if (args?.where?.read !== undefined) queryRef = queryRef.where("read", "==", args.where.read);
+    if (args?.where?.type !== undefined) queryRef = queryRef.where("type", "==", args.where.type);
+    try {
+      const agg = await queryRef.count().get();
+      return agg.data().count;
+    } catch {
+      const list = await notificationService.findMany(args);
+      return list.length;
+    }
   },
 
   async delete(args: { where: { id: string } }) {

@@ -81,6 +81,8 @@ export async function resetPhaseProgress(input: { confirm: string }) {
         phase2Solved: 0,
         phase1Score: 0,
         phase2Score: 0,
+        // Restart the personal 64-day calendar (Phase 1 Day 1 = today). Squad calendars are shared and untouched.
+        phase1StartDate: new Date().toISOString().slice(0, 10),
         updatedAt: new Date(),
       });
     });

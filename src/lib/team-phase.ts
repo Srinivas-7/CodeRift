@@ -286,12 +286,14 @@ export async function getOrCreateDailyChallenge(userId: string, groupIdInput?: s
     }
   }
 
-  // If user has no squad, fallback to user's creation date as anchor
+  // If user has no squad, anchor on the user's personal roadmap start
+  // (set when they reset their phases), falling back to account creation date.
   let teamAnchor: any = group;
   if (!teamAnchor) {
     const user = await db.user.findUnique({ where: { id: userId } });
+    const personalStart = user?.phase1StartDate || user?.createdAt;
     teamAnchor = {
-      phase1StartDate: user?.createdAt ? formatDateToUtcStr(new Date(user.createdAt)) : "2026-09-01",
+      phase1StartDate: personalStart ? formatDateToUtcStr(new Date(personalStart)) : "2026-09-01",
     };
   }
 

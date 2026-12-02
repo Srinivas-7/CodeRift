@@ -380,9 +380,8 @@ export function ProfileProgressSection({
             <button
               type="button"
               onClick={() => { setResetOpen(true); setResetMsg(null); }}
-              disabled={!hasRoadmapProgress}
               className="btn-editorial-outline"
-              title={hasRoadmapProgress ? "Clear Phase 1 & 2 progress and start again" : "Nothing to reset yet"}
+              title="Clear Phase 1 & 2 progress and restart the 64-day roadmap from today"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -391,8 +390,7 @@ export function ProfileProgressSection({
                 fontSize: "0.75rem",
                 color: "var(--accent-vermillion)",
                 borderColor: "var(--accent-vermillion)",
-                opacity: hasRoadmapProgress ? 1 : 0.45,
-                cursor: hasRoadmapProgress ? "pointer" : "not-allowed",
+                cursor: "pointer",
               }}
             >
               <RotateCcw size={13} /> Reset Phases
@@ -417,7 +415,10 @@ export function ProfileProgressSection({
               Start the roadmap again?
             </div>
             <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", lineHeight: 1.45 }}>
-              This clears all solved problems, daily missions and phase points ({(phase1Score + phase2Score).toLocaleString()} PTS will be removed from your score). Your streak, shields, badges and squads stay. This can&apos;t be undone.
+              {hasRoadmapProgress
+                ? `This clears all solved problems, daily missions and phase points (${(phase1Score + phase2Score).toLocaleString()} PTS will be removed from your score) and restarts Phase 1 Day 1 from today.`
+                : "This restarts your 64-day roadmap so Phase 1 Day 1 begins today."}{" "}
+              Your streak, shields, badges and squads stay. This can&apos;t be undone.
             </div>
             <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
               <input

@@ -138,13 +138,21 @@ export const getCurrentUser = cache(async () => {
       return null;
     }
 
-    try {
-      const streakInfo = await syncUserStreak(user.id);
-      user.currentStreak = streakInfo.currentStreak;
-      user.longestStreak = streakInfo.longestStreak;
-      user.streakShields = streakInfo.streakShields;
-    } catch (err) {
-      console.error("Error syncing streak in getCurrentUser:", err);
+    // Full streak recomputation reads every streak record, problem status and XP
+    // transaction, so run it at most once per UTC day per user (solves update the
+    // streak directly). Previously this ran on every page load.
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    if (user.streakSyncedDate !== todayUtc) {
+      try {
+        const streakInfo = await syncUserStreak(user.id);
+        user.currentStreak = streakInfo.currentStreak;
+        user.longestStreak = streakInfo.longestStreak;
+        user.streakShields = streakInfo.streakShields;
+        await db.user.update({ where: { id: user.id }, data: { streakSyncedDate: todayUtc } });
+        user.streakSyncedDate = todayUtc;
+      } catch (err) {
+        console.error("Error syncing streak in getCurrentUser:", err);
+      }
     }
 
     return user;

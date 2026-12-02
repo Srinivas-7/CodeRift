@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { setSessionCookie, removeSessionCookie, getCurrentUser } from "@/lib/auth";
-import { adminAuth } from "@/lib/firebase-admin";
+import { adminAuth, hasAdminCredentials } from "@/lib/firebase-admin";
 import { revalidatePath } from "next/cache";
 import { checkRateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/ratelimit";
 
@@ -35,9 +35,12 @@ export async function loginWithFirebaseAuth(input: FirebaseAuthInput) {
     // 1. Cryptographically verify the ID token via Firebase Admin SDK
     let decoded;
     try {
-      decoded = await adminAuth.verifyIdToken(input.idToken.trim(), true);
+      // Signature/expiry/audience verification only needs the project ID (public certs).
+      // The revocation check calls the Auth backend and requires service-account
+      // credentials, so only enable it when they are configured.
+      decoded = await adminAuth.verifyIdToken(input.idToken.trim(), hasAdminCredentials());
     } catch (tokenErr: any) {
-      console.error("[AUTH_TOKEN_INVALID]", tokenErr.message);
+      console.error("[AUTH_TOKEN_INVALID]", tokenErr?.code || "unknown", tokenErr?.message);
       return { success: false, error: "Authentication failed. Invalid or expired session." };
     }
 

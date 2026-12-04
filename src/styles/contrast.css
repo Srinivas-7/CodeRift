@@ -1,0 +1,19 @@
+/*
+ * Readable text on bright colour blocks.
+ * White text on these backgrounds is below WCAG AA contrast (3.3–4.0 : 1);
+ * black reads far better (5.3–6.3 : 1), so switch to black.
+ * Kept separate from globals.css; loaded after it so these win.
+ */
+
+.btn-editorial-vermillion,
+.btn-editorial-vermillion:hover,
+.btn-editorial-vermillion:active,
+.btn-interviewbit,
+.btn-interviewbit:hover,
+.btn-interviewbit:active,
+.btn-codingninjas,
+.btn-codingninjas:hover,
+.btn-codingninjas:active,
+.badge-diff-hard {
+  color: #000000;
+}

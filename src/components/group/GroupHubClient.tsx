@@ -97,7 +97,7 @@ export function GroupHubClient({ userGroups }: GroupHubClientProps) {
         }}
       >
         <div>
-          <span className="editorial-stamp" style={{ borderColor: "var(--accent-cobalt)", color: "#FFF", marginBottom: "0.5rem" }}>
+          <span className="editorial-stamp" style={{ borderColor: "var(--accent-cobalt)", color: "#000000", marginBottom: "0.5rem" }}>
             SOCIAL ARENAS // SQUAD DIRECTORY
           </span>
           <h1

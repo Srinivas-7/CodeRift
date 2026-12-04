@@ -1,6 +1,7 @@
 import "@/styles/fonts.css";
 import "@/styles/globals.css";
 import "@/styles/ticket.css";
+import "@/styles/contrast.css";
 import { getCurrentUser } from "@/lib/auth";
 import { Navbar } from "@/components/layout/Navbar";
 import { AnimatedWorldBackground } from "@/components/layout/AnimatedWorldBackground";

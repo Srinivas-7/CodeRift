@@ -231,7 +231,7 @@ export function GroupDashboardClient({
               {group?.name || "Squad"}
             </h1>
             {isLeader && (
-              <span className="editorial-stamp" style={{ borderColor: "var(--accent-amber)", color: "var(--accent-amber)" }}>
+              <span className="editorial-stamp" style={{ borderColor: "var(--accent-amber)", color: "#000000" }}>
                 👑 SQUAD ADMIN
               </span>
             )}

@@ -227,7 +227,7 @@ export function Navbar({ user, unreadCount = 0 }: NavbarProps) {
                   fontFamily: "var(--font-mono)",
                   fontSize: "0.8rem",
                   fontWeight: 900,
-                  color: "#FFFFFF",
+                  color: "#000000",
                   border: "2.5px solid #000000",
                   background: "var(--accent-vermillion)",
                   boxShadow: "3px 3px 0px var(--shadow-neo)",

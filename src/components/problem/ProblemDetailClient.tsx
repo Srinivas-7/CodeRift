@@ -142,7 +142,7 @@ export function ProblemDetailClient({
         </Link>
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-          <span className="editorial-stamp" style={{ borderColor: "var(--border-editorial)", color: "var(--text-muted)" }}>
+          <span className="editorial-stamp" style={{ borderColor: "var(--border-editorial)", color: "#000000" }}>
             SDE SHEET #{problem.orderInSheet}
           </span>
           <span
@@ -546,7 +546,7 @@ export function ProblemDetailClient({
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ marginBottom: "1.5rem" }}>
-              <span className="editorial-stamp" style={{ borderColor: "var(--accent-acid)", color: "var(--accent-acid)" }}>
+              <span className="editorial-stamp" style={{ borderColor: "var(--accent-acid)", color: "#000000" }}>
                 VERIFIED BY ARENA ENGINE
               </span>
             </div>

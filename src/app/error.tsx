@@ -44,7 +44,7 @@ export default function Error({
 
         <span
           className="editorial-stamp"
-          style={{ borderColor: "var(--accent-vermillion)", color: "var(--accent-vermillion)", marginBottom: "1rem" }}
+          style={{ borderColor: "var(--accent-vermillion)", color: "#000000", marginBottom: "1rem" }}
         >
           ANOMALY DETECTED // ERROR 500
         </span>

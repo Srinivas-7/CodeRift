@@ -95,7 +95,7 @@ export function SeasonsClient({ initialSeason }: SeasonsClientProps) {
           marginBottom: "3rem",
         }}
       >
-        <span className="editorial-stamp" style={{ borderColor: "var(--accent-cobalt)", color: "#FFF", marginBottom: "0.5rem" }}>
+        <span className="editorial-stamp" style={{ borderColor: "var(--accent-cobalt)", color: "#000000", marginBottom: "0.5rem" }}>
           COMPETITIVE CYCLES // 3-MONTH CADENCE
         </span>
         <h1
@@ -135,7 +135,7 @@ export function SeasonsClient({ initialSeason }: SeasonsClientProps) {
             }}
           >
             <div>
-              <span className="editorial-stamp" style={{ borderColor: "var(--accent-acid)", color: "var(--accent-acid)", marginBottom: "0.5rem" }}>
+              <span className="editorial-stamp" style={{ borderColor: "var(--accent-acid)", color: "#000000", marginBottom: "0.5rem" }}>
                 CURRENT ACTIVE SEASON
               </span>
               <h2 className="font-grotesk" style={{ fontSize: "2.4rem", textTransform: "uppercase", color: "#FFF" }}>

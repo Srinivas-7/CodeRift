@@ -153,7 +153,7 @@ export function ProfileClient({
                       fontFamily: "var(--font-mono)",
                       fontSize: "0.7rem",
                       fontWeight: 800,
-                      color: "#FFFFFF",
+                      color: "#000000",
                       background: "var(--accent-vermillion)",
                       border: "1.5px solid var(--border-neo-strong)",
                       padding: "0.15rem 0.45rem",

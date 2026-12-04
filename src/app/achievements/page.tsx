@@ -43,7 +43,7 @@ export default async function AchievementsPage() {
           marginBottom: "3rem",
         }}
       >
-        <span className="editorial-stamp" style={{ borderColor: "var(--accent-cobalt)", color: "#FFF", marginBottom: "0.5rem" }}>
+        <span className="editorial-stamp" style={{ borderColor: "var(--accent-cobalt)", color: "#000000", marginBottom: "0.5rem" }}>
           ARCHIVE HONORS // MASTERY BADGES
         </span>
         <h1
